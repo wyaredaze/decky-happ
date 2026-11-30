@@ -1,0 +1,15 @@
+{
+  "name": "Happ",
+  "author": "wyaredaze",
+  "api_version": 1,
+  "flags": [
+    "root"
+  ],
+  "publish": {
+    "tags": [
+      "network",
+      "utility"
+    ],
+    "description": "Control Happ Proxy Utility from the Steam Deck Quick Access Menu."
+  }
+}

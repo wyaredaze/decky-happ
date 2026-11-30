@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+const values=[], effects=[];
+let cursor=0,poll,job=false,samples={};
+const rows=[{id:"offline",name:"Альфа",ms:null,tested:1},{id:"slow",name:"Вена",ms:105,tested:1},{id:"fast",name:"Берлин",ms:8,tested:1}];
+const list={rows,id:"slow",name:"Вена",connected:false,subscription:"one",default:"one",profiles:["one"]};
+let hold=null; let phase="ping";
+const calls=[];
+const rpc=async(action,args)=>{
+ calls.push([action,args]);
+ if(hold?.action===action) await hold.promise;
+ switch(action) {
+ case "list": return list;
+ case "poll": return {running:job,progress:"2 из 3",phase,sub:"one",samples,result:list};
+ case "all": job=true; return {running:true,progress:"Начинаю проверку…"};
+ case "default": list.default=args.sub;return list;
+ case "add": return {message:"Ссылка передана"};
+ case "ping": return {message:"Пинг Happ: 37 мс"};
+ case "choose": return {...list,id:args.id};
+ }
+};
+globalThis.SP_REACT={
+ createElement:(type,props,...children)=>({type,props:props||{},children}),
+ useState(v){const i=cursor++;if(!(i in values))values[i]=typeof v==="function"?v():v;return [values[i],x=>{values[i]=x;}];},
+ useRef(v){const i=cursor++;return values[i]||=( {current:v} );},
+ useEffect(fn){const i=cursor++;if(!values[i]){values[i]=true;effects.push(fn);}}
+};
+globalThis.setInterval=fn=>{poll=fn;return 1;};
+globalThis.DFL=Object.fromEntries(["PanelSection","PanelSectionRow","ButtonItem","TextField","DialogButton","Focusable"].map(x=>[x,x]));
+globalThis.window={localStorage:{getItem:()=>"ru",setItem:()=>{}},__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit:{connect:()=>({callable:()=>rpc})}};
+const {default:init}=await import("../dist/index.js");
+const panel=init().content.type;
+function render(){cursor=0;const tree=panel(),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
+render();effects.forEach(fn=>fn());await new Promise(setImmediate);
+let ui=render();
+const ids=ui=>Object.keys(ui).filter(id=>rows.some(r=>r.id===id));
+assert.deepEqual(ids(ui),["fast","slow","offline"]);
+assert.match(JSON.stringify(ui.offline),/Нет ответа/);
+assert.ok(Object.keys(ui).indexOf("one")<Object.keys(ui).indexOf("measure"));
+assert.ok(ui.actions.children.includes(ui.one) && ui.actions.children.includes(ui.connect));
+assert.ok(ui.search && ui.order && !ui.filters && !ui.open);await ui.one.props.onClick();
+assert.match(JSON.stringify(render().current),/37 мс/);
+ui=render();
+ui.order.props.onClick();assert.deepEqual(ids(render()),["offline","fast","slow"]);
+ui.search.props.onChange({target:{value:"Бер"}});assert.deepEqual(ids(render()),["fast"]);
+ui.search.props.onChange({target:{value:"неизвестный"}});assert.ok(render().empty);
+ui.search.props.onChange({target:{value:""}});
+await render().measure.props.onClick();assert.ok(render().measure.props.disabled);
+samples={slow:{ms:91,tested:2,id:"slow"}};await poll();
+ui=render();assert.match(JSON.stringify(ui.progress),/2 из 3/);assert.deepEqual(ids(ui)[0],"slow");
+assert.ok(!ui.fast.props.disabled && !ui.connect.props.disabled && !ui.options.props.disabled && !ui.order.props.disabled);
+samples.fast={id:"fast",ms:19,tested:2};await poll();assert.deepEqual(ids(render()).slice(0,2),["fast","slow"]);
+await render().fast.props.onClick();assert.deepEqual(calls.at(-1),["choose",{id:"fast"}]);
+job=false;await poll();ui=render();assert.deepEqual(ids(ui),["fast","slow","offline"]);assert.match(JSON.stringify(ui.notice),/Ответили 2 из 3/);
+await ui.fast.props.onClick();assert.deepEqual(calls.at(-1),["choose",{id:"fast"}]);console.log("Panel: numeric sorting, unavailable last, alphabetical order, search, empty results, single-click select, progress and completion OK");
+values[0]={...list,profiles:["one","two"],profileHints:{two:"Вторая группа"}};
+render().options.props.onClick();
+ui=render();assert.ok(ui["sub-one"].props.disabled);assert.ok(ui["sub-two"]);assert.ok(ui.url && ui.add && ui.refresh && !ui.scan && !ui.pin && !ui.open);
+ui.url.props.onChange({target:{value:"https://example.org/sub"}});
+assert.ok(!render().add.props.disabled);
+await render().add.props.onClick();assert.ok(calls.some(([a,d])=>a==="add" && d.url==="https://example.org/sub"));
+values[0]={...list,profiles:["one","two"]};
+await render()["sub-two"].props.onClick();
+assert.ok(calls.some(([a,d])=>a==="default" && d.sub==="two"));
+list.default="one";
+values[0]={...list,default:"one",rows:[...rows,...Array.from({length:6},(_,i)=>({id:"more"+i,name:"Узел "+i}))]};
+const deferred=new Promise(resolve=>hold={action:"ping",resolve});
+hold.promise=deferred;
+const foreground=render().one.props.onClick();
+ui=render();
+for(const id of ["one","connect","measure","fast"]) assert.ok(ui[id].props.disabled,id);
+for(const id of ["servers","options","order","more","search"]) assert.ok(!ui[id].props.disabled,id);
+ui.options.props.onClick(); assert.ok(render().add.props.disabled);
+render().servers.props.onClick();
+hold.resolve();await foreground;hold=null;
+job=true;phase="prepare";await poll();
+ui=render();
+for(const id of ["connect","one","measure","fast"])assert.ok(ui[id].props.disabled,id);
+for(const id of ["options","order"])assert.ok(!ui[id].props.disabled,id);
+phase="ping";await poll();ui=render();assert.ok(!ui.connect.props.disabled && !ui.fast.props.disabled);
+job=false;await poll();
+values[0]={...list,default:"one",stale:true};ui=render();assert.ok(ui.fast.props.disabled && !ui.measure.props.disabled);
+values[0]={...list,default:"two",subscription:"one",connected:true};ui=render();assert.ok(!ui.connect.props.disabled && ui.one.props.disabled);
+values[0]={installed:false,rows:[]};ui=render();assert.ok(ui.install);assert.ok(!ui.connect && !ui.measure);
+values[0]={installed:true,rows:[],name:"",connected:false};ui=render();assert.ok(ui.url && ui.add && !ui.open);assert.ok(!ui.connect && !ui.install);
+console.log("Panel: install prompt, subscription import, default picker and rescan verified");
+
+ui.language.props.onClick(); ui=render();assert.equal(ui.url.props.label,"Subscription URL");assert.equal(ui.add.children[0],"Add subscription");ui.language.props.onClick();assert.equal(render().url.props.label,"Ссылка подписки");
