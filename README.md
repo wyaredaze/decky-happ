@@ -26,17 +26,6 @@ Use the same ZIP installer menu to update. Bring your own server subscription. T
 - **Test the current connection.** Select **Test ping** beside **Connect** or **Disconnect**. The reading appears beside the current server status.
 - **Change language.** Under **Subscriptions → Language**, select **Match Steam**, **Русский**, or **English**. A check mark shows the saved choice. Match Steam uses Russian for a Russian Steam locale and English otherwise. Select it again at any time to return to automatic language selection. The same options are available during setup.
 
-## When controls are available
-
-| State | Available | Waiting |
-|---|---|---|
-| Single ping, connect, switch, import or refresh in progress | Tabs, language, search, sorting and showing more rows | Another command that changes or queries Happ through its window waits for the first command to finish. |
-| Reading a changed subscription list | Navigation and previously loaded data | Connecting and selecting a server wait while the plugin reads Happ’s rows and restores its selection. |
-| Batch ping is collecting results | Live readings, server selection, connect/disconnect and navigation | A duplicate test, import or refresh waits for the batch to finish. The batch already includes the single-server measurement. |
-| Default subscription differs from the selected server, or the list is stale | Browsing; disconnecting an active connection | Choose a server from the default subscription to connect. Reload stale server data before selecting a row. |
-
-**Where to change the behavior.** In [dist/index.js](dist/index.js), `localControls` lists the controls that operate during a foreground command. `disabledControl` and the button conditions apply `busy`, `preparing`, `live`, `data.stale` and subscription selection. The `sync` loop delivers progress while commands run. In [main.py](main.py), `Plugin.command` serves `poll/list/status` independently, serializes mutations with `self.lock` and checks the background job phase. Update the UI and backend gates together. [control.py](control.py) verifies server identity, list freshness and Happ’s actual connection state.
-
 ## Test a change
 
 From the project root:
