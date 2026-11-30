@@ -12,7 +12,7 @@ Happ 1.6.1 in the Steam Deck Quick Access Menu. Subscription names, servers and 
 
 ## Install on Steam Deck
 
-1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) and save **decky-happ-1.6.2.zip** to Downloads. Download the installer from [GitHub Releases](https://github.com/wyaredaze/decky-happ/releases).
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) and save **decky-happ-1.6.3.zip** to Downloads. Download the installer from [GitHub Releases](https://github.com/wyaredaze/decky-happ/releases).
 2. In Gaming Mode press **…** → **Decky** → **Settings** → **Developer** → **Install Plugin from ZIP**. Select the installer. If Developer is hidden, enable developer mode in Decky settings.
 3. Open **Happ**. If Happ is missing, select **Install Happ**. The installer downloads the [official Happ 4.7.2 package](https://github.com/Happ-proxy/happ-desktop/releases/tag/4.7.2), verifies its SHA-256 and starts the happd service. Installing the system service requires Decky root permission. Normal Happ commands run as the deck user.
 
@@ -24,7 +24,7 @@ Use the same ZIP installer menu to update. Bring your own server subscription. T
 - **Switch providers or profiles.** Select a subscription under **Subscriptions**. A check mark identifies the default. Choose one of its servers under **Servers** and select **Connect**. Choosing another server while connected reconnects Happ to that server.
 - **Find a low-latency server.** Select **Ping all**. Happ runs the test itself. With **Latency ↑** selected, responding servers move up as measurements arrive. *Pending* means Happ has yet to report; *No response* means the test ended without a successful reply. You can select and connect to a server before the batch finishes.
 - **Test the current connection.** Select **Test ping** beside **Connect** or **Disconnect**. The reading appears beside the current server status.
-- **Change language.** Under **Subscriptions**, select **Language · Русский** to switch to Russian or **Язык · English** to return. The switch is also available during setup. On first launch the plugin follows the Steam UI locale, using Russian for ru and English otherwise. An explicit selection is saved locally. Provider-supplied server names keep their original spelling.
+- **Change language.** Under **Subscriptions → Language**, select **Match Steam**, **Русский**, or **English**. A check mark shows the saved choice. Match Steam uses Russian for a Russian Steam locale and English otherwise. Select it again at any time to return to automatic language selection. The same options are available during setup.
 
 ## When controls are available
 

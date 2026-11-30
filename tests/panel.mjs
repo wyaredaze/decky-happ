@@ -26,7 +26,9 @@ globalThis.SP_REACT={
 };
 globalThis.setInterval=fn=>{poll=fn;return 1;};
 globalThis.DFL=Object.fromEntries(["PanelSection","PanelSectionRow","ButtonItem","TextField","DialogButton","Focusable"].map(x=>[x,x]));
-globalThis.window={localStorage:{getItem:()=>"ru",setItem:()=>{}},__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit:{connect:()=>({callable:()=>rpc})}};
+let storedLanguage="ru";
+globalThis.document={documentElement:{lang:"ru-RU"}};
+globalThis.window={localStorage:{getItem:()=>storedLanguage,setItem:(_,v)=>{storedLanguage=v;}},__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit:{connect:()=>({callable:()=>rpc})}};
 const {default:init}=await import("../dist/index.js");
 const panel=init().content.type;
 function render(){cursor=0;const tree=panel(),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
@@ -84,4 +86,15 @@ values[0]={installed:false,rows:[]};ui=render();assert.ok(ui.install);assert.ok(
 values[0]={installed:true,rows:[],name:"",connected:false};ui=render();assert.ok(ui.url && ui.add && !ui.open);assert.ok(!ui.connect && !ui.install);
 console.log("Panel: install prompt, subscription import, default picker and rescan verified");
 
-ui.language.props.onClick(); ui=render();assert.equal(ui.url.props.label,"Subscription URL");assert.equal(ui.add.children[0],"Add subscription");ui.language.props.onClick();assert.equal(render().url.props.label,"Ссылка подписки");
+assert.ok(ui["lang-ru"].props.disabled);
+ui["lang-en"].props.onClick();
+assert.equal(storedLanguage,"en");
+assert.equal(render().url.props.label,"Subscription URL");
+render()["lang-steam"].props.onClick();
+assert.equal(storedLanguage,"steam");
+assert.equal(render().url.props.label,"Ссылка подписки");
+globalThis.document.documentElement.lang="fr-FR";
+assert.equal(render().url.props.label,"Subscription URL");
+values.splice(1);
+assert.ok(render()["lang-steam"].props.disabled);
+console.log("Language: legacy preference, manual override, Match Steam, fallback and reopen verified");

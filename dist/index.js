@@ -7,7 +7,7 @@ const h = SP_REACT.createElement;
 const {useEffect, useRef, useState} = SP_REACT;
 const {PanelSection, PanelSectionRow, ButtonItem, TextField, Focusable, DialogButton} = DFL;
 // These controls change only React state and can stay usable during a Happ RPC.
-const localControls = new Set(["language","servers","options","order","more"]);
+const localControls = new Set(["lang-steam","lang-ru","lang-en","servers","options","order","more"]);
 
 function ordered(rows, mode, search, language) {
   const byName=(a,b)=>a.name.localeCompare(b.name,language,{numeric:true});
@@ -16,12 +16,17 @@ function ordered(rows, mode, search, language) {
       : (a.ms ?? Infinity) - (b.ms ?? Infinity) || Number(a.ms==null && !!a.tested)-Number(b.ms==null && !!b.tested) || byName(a,b));
 }
 
-function initialLanguage() {
+function initialLanguageMode() {
   try {
     const saved=window.localStorage.getItem("happ-deck.language");
     if(saved==="en" || saved==="ru") return saved;
   } catch {}
-  return /^ru(?:-|$)/i.test(globalThis.navigator?.language || "en")?"ru":"en";
+  return "steam";
+}
+
+function steamLanguage() {
+  const locale=globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "en";
+  return /^(?:ru(?:-|$)|russian$)/i.test(locale)?"ru":"en";
 }
 
 const englishLabels = {
@@ -154,12 +159,12 @@ function translate(language,value) {
 
 function Panel() {
   const [data,setData] = useState(null);
-  const [language,setLanguage]=useState(initialLanguage);
+  const [languageMode,setLanguageMode]=useState(initialLanguageMode);
+  const language=languageMode==="steam"?steamLanguage():languageMode;
   const t=value=>translate(language,value);
-  function changeLanguage() {
-    const next=language==="ru"?"en":"ru";
+  function changeLanguage(next) {
     try { window.localStorage.setItem("happ-deck.language",next); } catch {}
-    setLanguage(next);
+    setLanguageMode(next);
   }
   const [job,setJob] = useState("");
   const [live,setLive] = useState(null);
@@ -278,12 +283,15 @@ function Panel() {
   const selected=rows.find(r=>r.id===data?.id);
   const noSelection=!data?.name;
   const changed=data?.default!==data?.subscription;
-  const languageButton=btn("language",language==="ru"?"Язык · English":"Language · Русский",changeLanguage);
+  const languagePicker=h(PanelSection,{title:language==="ru"?"Язык":"Language"},
+    ...[["steam",language==="ru"?"Как в Steam":"Match Steam"],["ru","Русский"],["en","English"]].map(
+      ([value,label])=>btn("lang-"+value,(languageMode===value?"✓ ":"")+label,
+        ()=>changeLanguage(value),languageMode===value)));
   if (!data) return h(PanelSection,null,text("checking",t(notice)||t("Проверяю наличие Happ…")));
-  if (data.installed===false) return h(PanelSection,{title:t("Установка Happ")},
+  if (data.installed===false) return h(SP_REACT.Fragment,null,h(PanelSection,{title:t("Установка Happ")},
     text("install-info",t("Для подключения нужен Happ. Плагин загрузит официальный пакет 4.7.2 и установит его системную службу.")),
     btn("install",t(job)||t("Установить Happ · 85 МБ"),()=>act("install"),!!job),
-    notice && text("notice",t(notice)),languageButton);
+    notice && text("notice",t(notice))),languagePicker);
   const compact=(key,label,onClick,disabled=false,active=false)=>h(DialogButton,{
     key, disabled:disabledControl(key,disabled), onClick, "aria-current":active?"page":undefined,
     style:{flex:"1 1 0",minWidth:0,width:"auto",padding:"8px 3px",fontSize:13,
@@ -293,10 +301,10 @@ function Panel() {
   const addForm=h(SP_REACT.Fragment,null,
     row("url",h(TextField,{label:t("Ссылка подписки"),bIsPassword:true,value:url,onChange:e=>setUrl(e.target.value)})),
     btn("add",busy==="add"?t("Добавляю…"):t("Добавить подписку"),()=>act("add",{url:url.trim()}),!!job||!url.trim()));
-  if(noSelection && !data.connected) return h(PanelSection,{title:t("Подключение")},
+  if(noSelection && !data.connected) return h(SP_REACT.Fragment,null,h(PanelSection,{title:t("Подключение")},
     job ? text("progress",t(job)) : addForm,
     !job && data.hasSavedList && btn("recover",t("Загрузить сохранённые серверы"),()=>act("scan")),
-    notice && text("notice",t(notice)),languageButton);
+    notice && text("notice",t(notice))),languagePicker);
   const tabs=h(PanelSection,null,pair("tabs",
     compact("servers",t("Серверы"),()=>setSettings(false),false,!settings),
     compact("options",t("Подписки"),()=>setSettings(true),false,settings)));
@@ -311,7 +319,7 @@ function Panel() {
       }),
       data.stale ? btn("scan",t(job)||(data.connected?t("Загрузить список с переподключением"):t("Загрузить список серверов")),()=>act("scan",{reconnect:data.connected}),!!job)
         : !changed && btn("refresh",t(job)||(data.connected?t("Обновить с переподключением"):t("Обновить подписку")),()=>act("refresh",{reconnect:data.connected}),!!job)),
-    h(PanelSection,null,addForm,notice && text("notice",t(notice)),languageButton));
+    h(PanelSection,null,addForm,notice && text("notice",t(notice))),languagePicker);
   const lastPing=pingResult?.id===data.id?pingResult:null;
   const freshSingle=lastPing?.message && !measuringHere && lastPing.time >= (selected?.tested||0)*1000;
   const latency=freshSingle ? t(lastPing.message).replace(/^(?:Пинг Happ|Happ ping):\s*/i,"")
