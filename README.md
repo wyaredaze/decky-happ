@@ -8,9 +8,7 @@ English · [Русский](README.ru.md)
 |:---:|:---:|:---:|
 | [![Current server, connection status and ping controls in Decky](docs/images/en-servers.png)](docs/images/en-servers.png) | [![Live Happ latency results in Steam Deck Gaming Mode](docs/images/en-ping.png)](docs/images/en-ping.png) | [![Choosing the default Happ subscription on Steam Deck](docs/images/en-subscriptions.png)](docs/images/en-subscriptions.png) |
 
-Captured in Decky on a Steam Deck. Subscription names, servers and measurements shown here are demo data.
-
-The screenshots show version 1.6.0. The panel was renamed from Happ Deck to Happ in 1.6.1.
+Happ 1.6.1 in the Steam Deck Quick Access Menu. Subscription names, servers and measurements shown here are demo data.
 
 ## Install on Steam Deck
 

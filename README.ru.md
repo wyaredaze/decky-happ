@@ -8,7 +8,7 @@
 |:---:|:---:|:---:|
 | [![Текущий сервер и кнопки подключения и пинга в Decky](docs/images/ru-servers.png)](docs/images/ru-servers.png) | [![Массовый пинг Happ с частичными результатами в игровом режиме](docs/images/ru-ping.png)](docs/images/ru-ping.png) | [![Выбор подписки по умолчанию в Happ](docs/images/ru-subscriptions.png)](docs/images/ru-subscriptions.png) |
 
-Снимки сделаны на Steam Deck в версии 1.6.0, где панель называлась Happ Deck. С версии 1.6.1 она называется Happ. Названия и результаты на снимках демонстрационные.
+Happ 1.6.1 в меню быстрого доступа Steam Deck. Названия и результаты на снимках демонстрационные.
 
 ## Установка на Steam Deck
 
