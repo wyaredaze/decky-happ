@@ -18,27 +18,57 @@ Happ 1.6.1 in the Steam Deck Quick Access Menu. Subscription names, servers and 
 
 Use the same ZIP installer menu to update. Bring your own server subscription. Tested on Steam Deck with Decky Loader 3.3.1 and Happ 4.7.2. The server list integration depends on that Happ window version.
 
-## Connect and manage subscriptions
+## Connect for the first time
 
-- **Add a subscription.** Paste an HTTPS subscription URL or a supported Happ link on first launch or under **Subscriptions**, then select **Add subscription**. A confirmed import loads the server list automatically when disconnected. Reading a changed list while connected can briefly interrupt the connection; the button indicates when a reconnect is required.
-- **Switch providers or profiles.** Select a subscription under **Subscriptions**. A check mark identifies the default. Choose one of its servers under **Servers** and select **Connect**. Choosing another server while connected reconnects Happ to that server.
-- **Find a low-latency server.** Select **Ping all**. Happ runs the test itself. With **Latency ↑** selected, responding servers move up as measurements arrive. *Pending* means Happ has yet to report; *No response* means the test ended without a successful reply. You can select and connect to a server before the batch finishes.
-- **Test the current connection.** Select **Test ping** beside **Connect** or **Disconnect**. The reading appears beside the current server status.
-- **Change language.** Under **Subscriptions → Language**, select **Match Steam**, **Русский**, or **English**. A check mark shows the saved choice. Match Steam uses Russian for a Russian Steam locale and English otherwise. Select it again at any time to return to automatic language selection. The same options are available during setup.
+1. Open **Happ** in Decky. Paste the link from your provider into **Subscription URL** and select **Add subscription**. If your servers are already listed, go to the next step.
+2. Under **Servers**, select a server from the list. Its name appears under **Current server**.
+3. Select **Connect**. The status below the server name changes to **● Connected**. Select **Disconnect** to end the connection.
 
-## Test a change
+If you’re already connected, selecting another server immediately reconnects Happ to it.
 
-From the project root:
+## Choose a server by latency
+
+Under **Servers**, select **Ping all** and set the sort order to **Latency ↑**. Happ updates the list as replies arrive. A lower value in milliseconds means the server responded faster to this test.
+
+- **Pending** means the test is still in progress for that server.
+- **No response** means the server did not respond to this test.
+
+As soon as you see a result you like, you can select that server and connect. To check just the current server, select **Test ping** beside the connection button.
+
+## Manage subscriptions
+
+| What you want to do | Where to go |
+|---|---|
+| Add another subscription | Under **Subscriptions → Subscription URL**, paste the link and select **Add subscription**. |
+| Switch subscriptions | Under **Subscriptions**, select its name. A check mark identifies the default subscription. Then open **Servers** and select a server. |
+| Refresh the server list | Under **Subscriptions**, select **Refresh subscription**. If connected, the button reads **Reconnect and refresh**. This briefly interrupts the connection. |
+
+## Interface language
+
+Under **Subscriptions → Language**, choose **Match Steam**, **Русский**, or **English**. By default, Happ follows Steam’s language. It displays Russian when Steam uses a Russian locale and English otherwise. Select **Match Steam** at any time to restore automatic selection.
+
+## For developers
+
+The Decky panel and its translations live in [dist/index.js](dist/index.js). The panel sends commands to [main.py](main.py). Subscription management, connection handling and ping tests live in [control.py](control.py). The X11 helpers for interacting with the Happ window live in [window.py](window.py).
+
+From the repository root, run the panel and command-handler tests:
 
 ```sh
 node tests/panel.mjs
 python3 tests/commands.py
 ```
 
-The panel test exercises control availability, sorting, search, partial results, import and language switching. The command test covers serialization, background phases and independent status reads. On hardware, start **Ping all** and select another server after the first reading. The batch should continue. Also check that the tabs respond during a single ping.
+To try your changes on a Deck, build an installable ZIP from the same directory:
 
-## Troubleshooting
+```sh
+python3 - <<'PACKAGE'
+from zipfile import ZipFile, ZIP_DEFLATED
 
-- **Empty list:** check the subscription URL and default subscription. If the import succeeded and the list has changed, reload the server list under **Subscriptions**.
-- **Different numbers from terminal ping:** the plugin displays Happ’s native result. Happ’s test method and the current network route affect latency.
-- **Happ installed but its window cannot be controlled:** check for version 4.7.2 under `/opt/happ`. The integration uses the Servers window, AT-SPI, X11 and the user systemd journal.
+files = ["plugin.json", "package.json", "main.py", "control.py", "window.py", "dist/index.js"]
+with ZipFile("decky-happ-dev.zip", "w", ZIP_DEFLATED) as archive:
+    for name in files:
+        archive.write(name, "HappDeck/" + name)
+PACKAGE
+```
+
+Install `decky-happ-dev.zip` through the Decky menu described above. To check live updates, start **Ping all** and select another server after the first reply. The list should continue to update.
