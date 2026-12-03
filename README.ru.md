@@ -12,7 +12,7 @@ Happ 1.6.1 в меню быстрого доступа Steam Deck. Назван�
 
 ## Установка на Steam Deck
 
-1. Установите [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) и сохраните **decky-happ-1.6.3.zip** в папке загрузок. Установочный ZIP доступен в [релизах GitHub](https://github.com/wyaredaze/decky-happ/releases).
+1. Установите [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) и сохраните **decky-happ-1.6.4.zip** в папке загрузок. Установочный ZIP доступен в [релизах GitHub](https://github.com/wyaredaze/decky-happ/releases).
 2. В игровом режиме нажмите **…** → **Decky** → **настройки** → **Разработчик** → **Установить плагин из ZIP файла**. Выберите ZIP. Если вкладка скрыта, включите режим разработчика в настройках Decky.
 3. Откройте **Happ**. Если Happ отсутствует, панель предложит установить совместимую версию **4.7.2**. Плагин скачивает [официальный пакет Happ](https://github.com/Happ-proxy/happ-desktop/releases/tag/4.7.2), сверяет SHA-256 и запускает службу happd. Для этого установщику нужны права root. Обычные команды Happ выполняются от пользователя deck.
 

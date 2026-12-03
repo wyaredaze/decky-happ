@@ -73,7 +73,6 @@ def click_visible(window, x, y):
             if child==window:
                 subprocess.run(["xdotool","mousemove","--window",str(window),str(x),str(y),"click","1"],check=True,timeout=2)
                 time.sleep(.1)
-                moved=None
                 return True
             ok,child,rx,ry,state=pointer(child)
             if not ok or not child or (rx,ry)!=moved or state & 0x1f00: break

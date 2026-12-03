@@ -457,6 +457,8 @@ def native_ping(wanted, single=False, ids=None):
                                                     "tested":int(time.time())}}),flush=True)
         if results.keys()==wanted:
             return results
+    if not single and results:
+        return results
     raise ValueError(f"Happ передал {len(results)} из {len(wanted)} результатов. Повторите проверку пинга.")
 
 
@@ -480,6 +482,13 @@ def load_inventory(reconnect=False,force=False):
     return data
 
 
+def clear_legacy_scores(data):
+    if data.get("method") != "happ":
+        for row in data["rows"]:
+            row.update(ms=None,tested=None)
+        data["method"]="happ"
+
+
 async def ping_many(reconnect=False):
     data=load_inventory(reconnect)
     sub = pinned().get("id",selected()["Subscription"])
@@ -487,14 +496,18 @@ async def ping_many(reconnect=False):
     if not rows:
         raise ValueError("В подключении по умолчанию нет серверов.")
     wanted={(int(r["sub"]),int(r["nativeId"])) for r in rows}
+    clear_legacy_scores(data)
     results=native_ping(wanted,ids={(int(r["sub"]),int(r["nativeId"])):r["id"] for r in rows})
     for row in rows:
-        row["ms"]=results[(int(row["sub"]),int(row["nativeId"]))] or None
-        row["tested"]=int(time.time())
+        key=(int(row["sub"]),int(row["nativeId"]))
+        row["ms"]=results.get(key) or None
+        row["tested"]=int(time.time()) if key in results else None
     data["method"]="happ"
     if data["revision"]!=revision():
         raise ValueError("Подписка обновилась во время замера. Запустите проверку ещё раз.")
     save_json(CATALOG,data)
+    if len(results)<len(wanted):
+        return {**public_list(),"message":f"Happ передал {len(results)} из {len(wanted)} результатов. Повторите проверку пинга."}
     return {**public_list(), "message":f"Ответили {sum(r['ms'] is not None for r in rows)} из {len(rows)}"}
 
 
@@ -623,13 +636,15 @@ def execute(action,p):
         key=(int(conf["Subscription"]),int(conf["Server"]))
         value=native_ping({key},single=True)[key]
         data=catalog()
-        if data.get("method")=="happ" and data.get("revision")==revision():
+        sample=dict(id=conf["ServerGuid"],ms=value or None,tested=int(time.time()))
+        if data.get("rows") and data.get("revision")==revision():
             for row in data["rows"]:
                 if row["id"]==conf["ServerGuid"]:
-                    row.update(ms=value or None,tested=int(time.time()))
+                    clear_legacy_scores(data)
+                    row.update(sample)
                     save_json(CATALOG,data)
                     break
-        return {"message":f"Пинг Happ: {value} мс" if value else "Пинг Happ: нет ответа."}
+        return {"sample":sample,"message":f"Пинг Happ: {value} мс" if value else "Пинг Happ: нет ответа."}
     if action in ("connect","disconnect"):
         set_connection(action=="connect")
         return status()

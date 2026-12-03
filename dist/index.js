@@ -199,11 +199,10 @@ function Panel() {
           measuring.current=false;
           setJob("");
           setLive(null);
+          if (state.result?.rows) setData(state.result);
           if (state.result?.error) setNotice(state.result.error);
           else if (state.result?.message) setNotice(state.result.message);
           else if (state.result?.rows) {
-            setData(state.result);
-
             const n=state.result.rows.filter(r=>r.ms!=null).length;
             setNotice("Ответили "+n+" из "+state.result.rows.length);
           }
@@ -244,9 +243,17 @@ function Panel() {
         measuring.current=true;
         if(action==="all"){ setMode("ping");setLimit(6);setPingResult(null); }
         setJob(result.progress);
+        setLive(result.phase==="ping"?{sub:result.sub,samples:result.samples||{}}:null);
         return;
       }
-      if(action==="ping") setPingResult({id:data.id,message:result.message,time:Date.now()});
+      if(action==="ping") {
+        setPingResult({id:data.id,message:result.message,time:Date.now()});
+        if(result.sample && result.sample.id===data.id) {
+          setData({...data,rows:(data.rows||[]).map(row=>row.id===result.sample.id?{...row,...result.sample}:row)});
+        }
+        // Polling refreshes the list independently. Release the controls with the ping result.
+        return;
+      }
       else if(result.message) setNotice(result.message);
       if(action==="add" || action==="refresh") {
         if(action==="add") setUrl("");
@@ -293,7 +300,8 @@ function Panel() {
     btn("install",t(job)||t("Установить Happ · 85 МБ"),()=>act("install"),!!job),
     notice && text("notice",t(notice))),languagePicker);
   const compact=(key,label,onClick,disabled=false,active=false)=>h(DialogButton,{
-    key, disabled:disabledControl(key,disabled), onClick, "aria-current":active?"page":undefined,
+    key, disabled:(key==="one" && busy==="ping")?false:disabledControl(key,disabled), onClick,
+    "aria-disabled":disabledControl(key,disabled), "aria-current":active?"page":undefined,
     style:{flex:"1 1 0",minWidth:0,width:"auto",padding:"8px 3px",fontSize:13,
            ...(active?{boxShadow:"inset 0 -3px #66c0f4",fontWeight:700}:{})}
   },label);
@@ -341,7 +349,7 @@ function Panel() {
         compact("measure",data.stale && data.connected?t("Пинг с переподкл."):t("Пинг всех"),()=>act("all",{reconnect:!!(data.stale && data.connected)}),!!job),
         compact("order",mode==="ping"?t("По пингу ↑"):t("По имени А–Я"),()=>{setMode(mode==="ping"?"name":"ping");setLimit(6);},rows.length<2)),
       job && text("progress",t(job)),
-      !job && data.stale && text("stale",data.connected?t("Для чтения списка Happ кратко переподключится."):t("Проверка пинга загрузит актуальный список.")),
+      !job && data.stale && btn("scan",data.connected?t("Загрузить список с переподключением"):t("Загрузить список серверов"),()=>act("scan",{reconnect:data.connected})),
       notice && text("notice",t(notice)),
       data?.connected && rows.length>0 && text("switch-info",t("Выбор другого сервера переподключит Happ.")),
       ...filtered.slice(0,limit).map(r=>btn(r.id,h("div",{style:{display:"flex",alignItems:"center",gap:8,textAlign:"left",width:"100%"}},

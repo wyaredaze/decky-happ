@@ -3,9 +3,11 @@ import asyncio
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import Plugin
+import control
 
 
 class Commands(unittest.IsolatedAsyncioTestCase):
@@ -54,6 +56,34 @@ class Commands(unittest.IsolatedAsyncioTestCase):
         self.release.set()
         await asyncio.gather(first, next_action)
         self.assertEqual(self.calls[-1], "connect")
+
+
+class PingResults(unittest.TestCase):
+    def setUp(self):
+        self.rows=[dict(id=str(n),nativeId=str(n),sub="1",ms=9,tested=1) for n in (1,2)]
+        self.data=dict(rows=self.rows,revision="same")
+        self.conf=dict(Server="1",Subscription="1",ServerGuid="1")
+        for name,value in (("catalog",self.data),("revision","same"),("selected",self.conf),
+                           ("pinned",{}),("public_list",{}),("load_inventory",self.data)):
+            mocked=patch.object(control,name,return_value=value)
+            mocked.start()
+            self.addCleanup(mocked.stop)
+
+    def test_first_native_ping_replaces_only_verified_scores(self):
+        with patch.object(control.os,"access",return_value=True), patch.object(control,"native_ping",return_value={(1,1):42}), patch.object(control,"save_json") as save:
+            result=control.execute("ping",{})
+        self.assertEqual(result["sample"]["ms"],42)
+        self.assertEqual(self.data["method"],"happ")
+        self.assertEqual([r["ms"] for r in self.rows],[42,None])
+        save.assert_called_once()
+
+    def test_partial_batch_keeps_received_sample(self):
+        with patch.object(control,"native_ping",return_value={(1,2):15}), patch.object(control,"save_json") as save:
+            result=asyncio.run(control.ping_many())
+        self.assertIn("1 из 2",result["message"])
+        self.assertEqual([r["ms"] for r in self.rows],[None,15])
+        self.assertIsNone(self.rows[0]["tested"])
+        save.assert_called_once()
 
 
 if __name__ == "__main__":
