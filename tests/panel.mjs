@@ -39,7 +39,7 @@ renderPower();
 effects.forEach(fn=>fn());
 await new Promise(setImmediate);
 const off=renderPower();
-assert.equal(off.children[1],false);
+assert.equal(off.children[1].props.enabled,false);
 assert.equal(poll,undefined);
 assert.deepEqual(calls.map(([name])=>name),["power"]);
 const toggle=off.children[0].children[0].children[0];
@@ -50,7 +50,7 @@ const panel=child.type;
 let panelMode=storedLanguage;
 function changeLanguage(next){storedLanguage=panelMode=next;}
 values.length=0;effects.length=0;
-function render(){cursor=0;const tree=panel({languageMode:panelMode,changeLanguage}),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
+function render(enabled=true){cursor=0;const tree=panel({languageMode:panelMode,changeLanguage,enabled}),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
 render();effects.forEach(fn=>fn());await new Promise(setImmediate);
 let ui=render();
 const ids=ui=>Object.keys(ui).filter(id=>rows.some(r=>r.id===id));
@@ -129,3 +129,14 @@ assert.equal(render().url.props.label,"Subscription URL");
 values.splice(1);
 assert.ok(render()["lang-steam"].props.disabled);
 console.log("Language: legacy preference, manual override, Match Steam, fallback and reopen verified");
+
+values.length=0;effects.length=0;poll=undefined;
+const callCount=calls.length;
+const disabled=render(false);
+effects.forEach(fn=>fn());
+assert.equal(poll,undefined);
+assert.equal(calls.length,callCount);
+for(const id of ["servers","options","connect","one","measure","order","search","fast"]){
+ assert.equal(disabled[id].props.disabled,true,id);
+}
+console.log("Off: panel controls visible and disabled, no RPC or polling interval");

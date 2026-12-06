@@ -157,8 +157,12 @@ function translate(language,value) {
     .replace(/^Happ передал (\d+) из (\d+) результатов\. Повторите проверку пинга\.$/,"Happ returned $1 of $2 results. Retry the ping test.");
 }
 
-function Panel({languageMode,changeLanguage}) {
-  const [data,setData] = useState(null);
+let lastPanelView=null;
+function Panel({languageMode,changeLanguage,enabled=true}) {
+  const [view,setView] = useState(lastPanelView);
+  function setData(next) { lastPanelView=next;setView(next); }
+  const offlineLayout={rows:[],name:"—"};
+  const data=enabled?view:{...(view||offlineLayout),connected:false};
   const language=languageMode==="steam"?steamLanguage():languageMode;
   const t=value=>translate(language,value);
   const [job,setJob] = useState("");
@@ -176,6 +180,11 @@ function Panel({languageMode,changeLanguage}) {
   const measuring = useRef(false);
   const seq = useRef(0);
   useEffect(() => {
+    if(!enabled) {
+      locked.current=false;measuring.current=false;
+      setBusy("");setJob("");setLive(null);setNotice("");
+      return;
+    }
     alive.current = true;
     let pending=false, last=0;
     async function sync() {
@@ -217,18 +226,19 @@ function Panel({languageMode,changeLanguage}) {
     }
     sync();
     const timer=setInterval(sync,500);
-    return ()=>{alive.current=false;clearInterval(timer);};
-  },[]);
+    return ()=>{alive.current=false;++seq.current;clearInterval(timer);};
+  },[enabled]);
 
   async function act(action,args={}) {
-    if (locked.current) return;
+    if (!enabled || locked.current) return;
     locked.current=true;
-    ++seq.current;
+    const revision=++seq.current;
+    const current=()=>alive.current && revision===seq.current;
     setBusy(action);
     setNotice("");
     try {
       const result=await rpc(action,args);
-      if(!alive.current) return;
+      if(!current()) return;
       if(result.error) {
         if(action==="ping") setPingResult({id:data.id,error:result.error});
         else setNotice(result.error);
@@ -254,7 +264,7 @@ function Panel({languageMode,changeLanguage}) {
         if(action==="add") setUrl("");
         if((result.rescan || action==="refresh") && !measuring.current) {
           const scan=await rpc("scan",{reconnect:!!args.reconnect});
-          if(!alive.current) return;
+          if(!current()) return;
           if(scan.running) { measuring.current=true;setJob(scan.progress); }
           else if(scan.error) setNotice(scan.error);
         }
@@ -264,19 +274,19 @@ function Panel({languageMode,changeLanguage}) {
         setNotice("Подписка выбрана. Выберите сервер из её списка.");
       }
       const view=result.rows ? result : await rpc("list",{});
-      if(alive.current) {
+      if(current()) {
         if(view.error) setNotice(view.error);
         else setData(view);
       }
     } catch {
-      if(alive.current) setNotice("Действие не подтверждено. Проверьте состояние соединения.");
-    } finally {locked.current=false;if(alive.current)setBusy("");}
+      if(current()) setNotice("Действие не подтверждено. Проверьте состояние соединения.");
+    } finally {if(current()){locked.current=false;setBusy("");}}
   }
 
-  const disabledControl=(key,disabled)=>!!disabled || (!!busy && !localControls.has(key));
+  const disabledControl=(key,disabled)=>!enabled || !!disabled || (!!busy && !localControls.has(key));
   const preparing=!!job && !live;
   const row=(key,child)=>h(PanelSectionRow,{key},child);
-  const btn=(key,title,fn,disabled=false)=>row(key,h(ButtonItem,{layout:"below",disabled:disabledControl(key,disabled),onClick:fn},title));
+  const btn=(key,title,fn,disabled=false)=>row(key,h(ButtonItem,{layout:"below",disabled:disabledControl(key,disabled),onClick:disabledControl(key,disabled)?undefined:fn},title));
   const text=(key,value)=>row(key,h("div",{style:{fontSize:13,padding:"4px 0",overflowWrap:"anywhere"}},value));
   const baseRows=data?.rows || [];
   const measuringHere=live && live.sub===data?.default;
@@ -295,14 +305,14 @@ function Panel({languageMode,changeLanguage}) {
     btn("install",t(job)||t("Установить Happ · 85 МБ"),()=>act("install"),!!job),
     notice && text("notice",t(notice))),languagePicker);
   const compact=(key,label,onClick,disabled=false,active=false)=>h(DialogButton,{
-    key, disabled:(key==="one" && busy==="ping")?false:disabledControl(key,disabled), onClick,
+    key, disabled:enabled && (key==="one" && busy==="ping")?false:disabledControl(key,disabled), onClick:enabled?onClick:undefined,
     "aria-disabled":disabledControl(key,disabled), "aria-current":active?"page":undefined,
     style:{flex:"1 1 0",minWidth:0,width:"auto",padding:"8px 3px",fontSize:13,
            ...(active?{boxShadow:"inset 0 -3px #66c0f4",fontWeight:700}:{})}
   },label);
   const pair=(key,...buttons)=>row(key,h(Focusable,{"flow-children":"horizontal",style:{display:"flex",gap:5}},...buttons));
   const addForm=h(SP_REACT.Fragment,null,
-    row("url",h(TextField,{label:t("Ссылка подписки"),bIsPassword:true,value:url,onChange:e=>setUrl(e.target.value)})),
+    row("url",h(TextField,{disabled:!enabled,label:t("Ссылка подписки"),bIsPassword:true,value:url,onChange:enabled?e=>setUrl(e.target.value):undefined})),
     btn("add",busy==="add"?t("Добавляю…"):t("Добавить подписку"),()=>act("add",{url:url.trim()}),!!job||!url.trim()));
   if(noSelection && !data.connected) return h(SP_REACT.Fragment,null,h(PanelSection,{title:t("Подключение")},
     job ? text("progress",t(job)) : addForm,
@@ -339,7 +349,7 @@ function Panel({languageMode,changeLanguage}) {
         compact("one",busy==="ping"?t("Проверяю…"):t("Проверить пинг"),()=>act("ping"),noSelection||changed||!!job)),
       lastPing?.error && text("ping-error",t(lastPing.error))),
     h(PanelSection,{title:t("Серверы")+(rows.length?" · "+rows.length:"")},
-      rows.length>0 && row("search",h(TextField,{label:t("Найти сервер"),value:search,onChange:e=>{setSearch(e.target.value);setLimit(6);}})),
+      rows.length>0 && row("search",h(TextField,{disabled:!enabled,label:t("Найти сервер"),value:search,onChange:enabled?e=>{setSearch(e.target.value);setLimit(6);}:undefined})),
       pair("list-actions",
         compact("measure",data.stale && data.connected?t("Пинг с переподкл."):t("Пинг всех"),()=>act("all",{reconnect:!!(data.stale && data.connected)}),!!job),
         compact("order",mode==="ping"?t("По пингу ↑"):t("По имени А–Я"),()=>{setMode(mode==="ping"?"name":"ping");setLimit(6);},rows.length<2)),
@@ -387,7 +397,7 @@ function PowerPanel() {
   },[]);
   const known=typeof power?.enabled==="boolean";
   const toggle=known?h(DFL.ToggleField,{
-    label:ru?"Включить Happ":"Enable Happ",checked:power.enabled,disabled:pending,
+    label:"Happ",checked:power.enabled,disabled:pending,
     onChange:value=>request(value)
   }):null;
   return h(SP_REACT.Fragment,null,
@@ -397,7 +407,7 @@ function PowerPanel() {
       power?.error && h(PanelSectionRow,null,String(power.error)),
       power?.error && h(PanelSectionRow,null,h(ButtonItem,{disabled:pending,
         onClick:()=>request(known?power.enabled:undefined)},ru?"Повторить":"Retry"))),
-    !pending && power?.enabled && !power.error && h(Panel,{languageMode,changeLanguage}));
+    known && h(Panel,{languageMode,changeLanguage,enabled:!pending && power.enabled && !power.error}));
 }
 
 // Two endpoints and an H-shaped route stay legible at Decky's menu icon size.

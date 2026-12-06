@@ -28,7 +28,7 @@ If you’re already connected, selecting another server immediately reconnects H
 
 ## Turn Happ off
 
-Turn off **Enable Happ** at the top of the panel. The plugin finishes the current operation, disconnects the VPN, stops the app and service, and disables the service at boot. The panel stops polling. Turn it back on to start the service and app. If the VPN was connected when you turned Happ off, it reconnects.
+Turn off the **Happ** switch at the top of the panel. The controls below stay visible and are disabled. The plugin finishes the current operation, disconnects the VPN, stops the app and service, and disables the service at boot. The panel stops polling. Turn it back on to start the service and app. If the VPN was connected when you turned Happ off, it reconnects.
 
 ## Choose a server by latency
 
