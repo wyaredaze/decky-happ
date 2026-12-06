@@ -611,8 +611,6 @@ def execute(action,p):
         raise ValueError("Сначала установите Happ.")
     if action=="power-start":
         ensure()
-        if p.get("reconnect") is True:
-            set_connection(True)
         return {"started":True}
     if action=="register":
         launcher=HOME/".local/share/applications/Happ.desktop"

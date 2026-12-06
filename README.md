@@ -12,7 +12,7 @@ Happ 1.6.1 in the Steam Deck Quick Access Menu. Subscription names, servers and 
 
 ## Install on Steam Deck
 
-1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) and save **decky-happ-1.7.0.zip** to Downloads. Download the installer from [GitHub Releases](https://github.com/wyaredaze/decky-happ/releases).
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) and save **decky-happ-1.7.1.zip** to Downloads. Download the installer from [GitHub Releases](https://github.com/wyaredaze/decky-happ/releases).
 2. In Gaming Mode press **…** → **Decky** → **Settings** → **Developer** → **Install Plugin from ZIP**. Select the installer. If Developer is hidden, enable developer mode in Decky settings.
 3. Open **Happ**. If Happ is missing, select **Install Happ**. The installer downloads the [official Happ 4.7.2 package](https://github.com/Happ-proxy/happ-desktop/releases/tag/4.7.2), verifies its SHA-256 and starts the happd service. Installing the system service requires Decky root permission. Normal Happ commands run as the deck user.
 
@@ -28,7 +28,7 @@ If you’re already connected, selecting another server immediately reconnects H
 
 ## Turn Happ off
 
-Turn off the **Happ** switch at the top of the panel. The controls below stay visible and are disabled. The plugin finishes the current operation, disconnects the VPN, stops the app and service, and disables the service at boot. The panel stops polling. Turn it back on to start the service and app. If the VPN was connected when you turned Happ off, it reconnects.
+Turn off the **Happ** switch at the top of the panel. The controls below stay visible and are disabled. The plugin finishes the current operation, disconnects the VPN, stops the app and service, and disables the service at boot. The panel stops polling. Turn it back on to start the service and app. To start the VPN, select **Connect**.
 
 ## Choose a server by latency
 

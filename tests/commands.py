@@ -29,20 +29,27 @@ class Commands(unittest.IsolatedAsyncioTestCase):
     async def test_power_cycle_survives_reload(self):
         with tempfile.TemporaryDirectory() as tmp, patch("main.POWER_DISABLED",Path(tmp)/"disabled"), patch("main.service_power") as service:
             p=self.plugin
-            p._worker=AsyncMock(side_effect=[{"connected":True},{"stopped":True}])
+            p._worker=AsyncMock(return_value={"stopped":True})
             self.assertEqual(await p.command("set-power",{"enabled":False}),{"enabled":False,"error":""})
             for action in ("list","status","poll","scan","connect","ping","install","all"):
                 self.assertIn("error",await p.command(action,{}))
-            self.assertEqual(p._worker.await_count,2)
+            p._worker.assert_awaited_once_with("power-stop",{})
+            (Path(tmp)/"disabled").write_bytes(b"reconnect")  # Legacy 1.7.0 marker
             fresh=Plugin()
             fresh._worker=AsyncMock(return_value={"stopped":True})
             await fresh._main()
             self.assertFalse((await fresh.command("power",{}))["enabled"])
             with patch("main.os.access",return_value=True):
                 self.assertTrue((await fresh.command("set-power",{"enabled":True}))["enabled"])
-            fresh._worker.assert_awaited_with("power-start",{"reconnect":True})
+            fresh._worker.assert_awaited_with("power-start",{})
             service.assert_called_with(True)
             self.assertFalse((Path(tmp)/"disabled").exists())
+
+    def test_power_start_never_requests_a_tunnel(self):
+        with patch.object(control.os,"access",return_value=True), patch.object(control,"ensure") as start, patch.object(control,"set_connection") as connect:
+            self.assertTrue(control.execute("power-start",{"reconnect":True})["started"])
+            start.assert_called_once()
+            connect.assert_not_called()
 
     async def test_background_phases(self):
         p = self.plugin

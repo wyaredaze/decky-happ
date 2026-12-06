@@ -406,7 +406,7 @@ function PowerPanel() {
       pending && h(PanelSectionRow,null,ru?"Подождите…":"Please wait…"),
       power?.error && h(PanelSectionRow,null,String(power.error)),
       power?.error && h(PanelSectionRow,null,h(ButtonItem,{disabled:pending,
-        onClick:()=>request(known?power.enabled:undefined)},ru?"Повторить":"Retry"))),
+        onClick:()=>request(power.retryEnabled)},ru?"Повторить":"Retry"))),
     known && h(Panel,{languageMode,changeLanguage,enabled:!pending && power.enabled && !power.error}));
 }
 

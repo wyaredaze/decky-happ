@@ -94,15 +94,10 @@ class Plugin:
             try:
                 if not enabled:
                     POWER_DISABLED.parent.mkdir(mode=0o755, exist_ok=True)
-                    was_enabled = self.enabled
+                    POWER_DISABLED.touch(mode=0o600, exist_ok=True)
                     self.enabled = False
                     if self.job is not None:
                         await self.job
-                    if was_enabled:
-                        state = await self._worker("status", {})
-                        with tempfile.NamedTemporaryFile(dir=POWER_DISABLED.parent, delete=False) as flag:
-                            flag.write(b"reconnect" if state.get("connected") else b"off")
-                        os.replace(flag.name, POWER_DISABLED)
                     try:
                         result = await self._worker("power-stop", {})
                     finally:
@@ -115,13 +110,13 @@ class Plugin:
                 else:
                     await asyncio.to_thread(service_power, True)
                     if os.access("/opt/happ/bin/Happ", os.X_OK):
-                        reconnect = POWER_DISABLED.exists() and POWER_DISABLED.read_bytes()==b"reconnect"
-                        result = await self._worker("power-start", {"reconnect":reconnect})
+                        result = await self._worker("power-start", {})
                         if result.get("error"):
                             raise RuntimeError(result["error"])
                     POWER_DISABLED.unlink(missing_ok=True)
                     self.enabled = True
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                self.retry_enabled = enabled
                 self.power_error = str(exc)
                 if enabled and not self.enabled:
                     try:
@@ -134,7 +129,10 @@ class Plugin:
             return self._power_state()
 
     def _power_state(self):
-        return {"enabled": self.enabled, "error": self.power_error}
+        state = {"enabled": self.enabled, "error": self.power_error}
+        if self.power_error:
+            state["retryEnabled"] = self.retry_enabled
+        return state
 
     async def _worker(self, action, payload):
         account = pwd.getpwnam("deck")
