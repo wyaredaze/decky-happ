@@ -62,6 +62,16 @@ def install_happ(progress):
             raise
 
 
+POWER_DISABLED = Path("/var/lib/decky-happ/disabled")
+HAPP_UNIT = Path("/etc/systemd/system/happd.service")
+
+
+def service_power(enabled):
+    if HAPP_UNIT.is_file():
+        subprocess.run(["/usr/bin/systemctl", "enable" if enabled else "disable",
+                        "--now", "happd.service"], check=True, timeout=60)
+
+
 class Plugin:
     async def _main(self):
         self.lock = asyncio.Lock()
@@ -71,6 +81,60 @@ class Plugin:
         self.samples = {}
         self.progress = ""
         self.result = {}
+        self.enabled = not POWER_DISABLED.exists()
+        self.power_error = ""
+        if not self.enabled:
+            await self._set_power(False)
+
+    async def _set_power(self, enabled):
+        async with self.lock:
+            if enabled and self.enabled and not self.power_error:
+                return self._power_state()
+            self.power_error = ""
+            try:
+                if not enabled:
+                    POWER_DISABLED.parent.mkdir(mode=0o755, exist_ok=True)
+                    was_enabled = self.enabled
+                    self.enabled = False
+                    if self.job is not None:
+                        await self.job
+                    if was_enabled:
+                        state = await self._worker("status", {})
+                        with tempfile.NamedTemporaryFile(dir=POWER_DISABLED.parent, delete=False) as flag:
+                            flag.write(b"reconnect" if state.get("connected") else b"off")
+                        os.replace(flag.name, POWER_DISABLED)
+                    try:
+                        result = await self._worker("power-stop", {})
+                    finally:
+                        await asyncio.to_thread(service_power, False)
+                    if result.get("error"):
+                        raise RuntimeError(result["error"])
+                    self.job = None
+                    self.result, self.samples = {}, {}
+                    self.phase = self.progress = self.sub = ""
+                else:
+                    await asyncio.to_thread(service_power, True)
+                    if os.access("/opt/happ/bin/Happ", os.X_OK):
+                        reconnect = POWER_DISABLED.exists() and POWER_DISABLED.read_bytes()==b"reconnect"
+                        result = await self._worker("power-start", {"reconnect":reconnect})
+                        if result.get("error"):
+                            raise RuntimeError(result["error"])
+                    POWER_DISABLED.unlink(missing_ok=True)
+                    self.enabled = True
+            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                self.power_error = str(exc)
+                if enabled and not self.enabled:
+                    try:
+                        await self._worker("power-stop", {})
+                    finally:
+                        try:
+                            await asyncio.to_thread(service_power, False)
+                        except (OSError,subprocess.SubprocessError) as rollback:
+                            self.power_error += " / " + str(rollback)
+            return self._power_state()
+
+    def _power_state(self):
+        return {"enabled": self.enabled, "error": self.power_error}
 
     async def _worker(self, action, payload):
         account = pwd.getpwnam("deck")
@@ -136,6 +200,13 @@ class Plugin:
             await self.job
 
     async def command(self, action, payload):
+        if action == "power":
+            async with self.lock:
+                return self._power_state()
+        if action == "set-power" and type(payload.get("enabled")) is bool:
+            return await self._set_power(payload["enabled"])
+        if not self.enabled:
+            return {"error": "Happ выключен."}
         if action == "poll":
             return {"running":self.job is not None and not self.job.done(),
                     "progress":self.progress,"phase":self.phase,"sub":self.sub,
@@ -143,6 +214,8 @@ class Plugin:
         if action in ("list","status"):
             return await self._worker(action,payload)
         async with self.lock:
+            if not self.enabled:
+                return {"error":"Happ выключен."}
             running = self.job is not None and not self.job.done()
             if action in ("all","install","scan"):
                 if running:

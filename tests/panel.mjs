@@ -5,10 +5,13 @@ const rows=[{id:"offline",name:"Альфа",ms:null,tested:1},{id:"slow",name:"�
 const list={rows,id:"slow",name:"Вена",connected:false,subscription:"one",default:"one",profiles:["one"]};
 let hold=null; let phase="ping";
 const calls=[];
+let enabled=false;
 const rpc=async(action,args)=>{
  calls.push([action,args]);
  if(hold?.action===action) await hold.promise;
  switch(action) {
+ case "power": return {enabled};
+ case "set-power": enabled=args.enabled;return {enabled};
  case "list": return list;
  case "poll": return {running:job,progress:"2 из 3",phase,sub:"one",samples,result:list};
  case "all": job=true; return {running:true,progress:"Начинаю проверку…"};
@@ -25,13 +28,29 @@ globalThis.SP_REACT={
  useEffect(fn){const i=cursor++;if(!values[i]){values[i]=true;effects.push(fn);}}
 };
 globalThis.setInterval=fn=>{poll=fn;return 1;};
-globalThis.DFL=Object.fromEntries(["PanelSection","PanelSectionRow","ButtonItem","TextField","DialogButton","Focusable"].map(x=>[x,x]));
+globalThis.DFL=Object.fromEntries(["PanelSection","PanelSectionRow","ButtonItem","TextField","DialogButton","Focusable","ToggleField"].map(x=>[x,x]));
 let storedLanguage="ru";
 globalThis.document={documentElement:{lang:"ru-RU"}};
 globalThis.window={localStorage:{getItem:()=>storedLanguage,setItem:(_,v)=>{storedLanguage=v;}},__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit:{connect:()=>({callable:()=>rpc})}};
 const {default:init}=await import("../dist/index.js");
-const panel=init().content.type;
-function render(){cursor=0;const tree=panel(),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
+const powerPanel=init().content.type;
+const renderPower=()=>{cursor=0;return powerPanel();};
+renderPower();
+effects.forEach(fn=>fn());
+await new Promise(setImmediate);
+const off=renderPower();
+assert.equal(off.children[1],false);
+assert.equal(poll,undefined);
+assert.deepEqual(calls.map(([name])=>name),["power"]);
+const toggle=off.children[0].children[0].children[0];
+assert.equal(toggle.props.checked,false);
+await toggle.props.onChange(true);
+const child=renderPower().children[1];
+const panel=child.type;
+let panelMode=storedLanguage;
+function changeLanguage(next){storedLanguage=panelMode=next;}
+values.length=0;effects.length=0;
+function render(){cursor=0;const tree=panel({languageMode:panelMode,changeLanguage}),found={};function walk(node){if(!node||typeof node!=="object")return;if(node.props.key)found[node.props.key]=node.type==="DialogButton"?node:node.children[0];node.children.forEach(walk);}walk(tree);return found;}
 render();effects.forEach(fn=>fn());await new Promise(setImmediate);
 let ui=render();
 const ids=ui=>Object.keys(ui).filter(id=>rows.some(r=>r.id===id));

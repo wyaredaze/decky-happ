@@ -585,9 +585,35 @@ def switch_server(guid):
 
 
 def execute(action,p):
+    if action=="power-stop":
+        # The Decky backend also has the process name Happ, but runs as root.
+        target=["-u",str(os.getuid()),"-x","Happ"]
+        if subprocess.run(["pgrep",*target],stdout=subprocess.DEVNULL).returncode==0:
+            try:
+                if active():
+                    run(APP,"happ://disconnect")
+                    for _ in range(32):
+                        if not active(): break
+                        time.sleep(.25)
+            finally:
+                subprocess.run(["systemctl","--user","stop","happ-decky-session.service"],
+                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
+                for sig in ("TERM","KILL"):
+                    subprocess.run(["pkill","-"+sig,*target],stdout=subprocess.DEVNULL)
+                    for _ in range(12):
+                        if subprocess.run(["pgrep",*target],stdout=subprocess.DEVNULL).returncode==1:
+                            return {"stopped":True}
+                        time.sleep(.15)
+                raise ValueError("Не удалось остановить приложение Happ.")
+        return {"stopped":True}
     if not os.access(APP,os.X_OK):
         if action in ("status","list"): return {"installed":False,"rows":[]}
         raise ValueError("Сначала установите Happ.")
+    if action=="power-start":
+        ensure()
+        if p.get("reconnect") is True:
+            set_connection(True)
+        return {"started":True}
     if action=="register":
         launcher=HOME/".local/share/applications/Happ.desktop"
         launcher.parent.mkdir(parents=True,exist_ok=True)

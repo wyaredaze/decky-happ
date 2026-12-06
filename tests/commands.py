@@ -2,8 +2,9 @@
 import asyncio
 from pathlib import Path
 import sys
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import Plugin
@@ -24,6 +25,24 @@ class Commands(unittest.IsolatedAsyncioTestCase):
             return {"action":action}
 
         self.plugin._worker = worker
+
+    async def test_power_cycle_survives_reload(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("main.POWER_DISABLED",Path(tmp)/"disabled"), patch("main.service_power") as service:
+            p=self.plugin
+            p._worker=AsyncMock(side_effect=[{"connected":True},{"stopped":True}])
+            self.assertEqual(await p.command("set-power",{"enabled":False}),{"enabled":False,"error":""})
+            for action in ("list","status","poll","scan","connect","ping","install","all"):
+                self.assertIn("error",await p.command(action,{}))
+            self.assertEqual(p._worker.await_count,2)
+            fresh=Plugin()
+            fresh._worker=AsyncMock(return_value={"stopped":True})
+            await fresh._main()
+            self.assertFalse((await fresh.command("power",{}))["enabled"])
+            with patch("main.os.access",return_value=True):
+                self.assertTrue((await fresh.command("set-power",{"enabled":True}))["enabled"])
+            fresh._worker.assert_awaited_with("power-start",{"reconnect":True})
+            service.assert_called_with(True)
+            self.assertFalse((Path(tmp)/"disabled").exists())
 
     async def test_background_phases(self):
         p = self.plugin

@@ -157,15 +157,10 @@ function translate(language,value) {
     .replace(/^Happ передал (\d+) из (\d+) результатов\. Повторите проверку пинга\.$/,"Happ returned $1 of $2 results. Retry the ping test.");
 }
 
-function Panel() {
+function Panel({languageMode,changeLanguage}) {
   const [data,setData] = useState(null);
-  const [languageMode,setLanguageMode]=useState(initialLanguageMode);
   const language=languageMode==="steam"?steamLanguage():languageMode;
   const t=value=>translate(language,value);
-  function changeLanguage(next) {
-    try { window.localStorage.setItem("happ-deck.language",next); } catch {}
-    setLanguageMode(next);
-  }
   const [job,setJob] = useState("");
   const [live,setLive] = useState(null);
   const [busy,setBusy] = useState("");
@@ -360,6 +355,51 @@ function Panel() {
       filtered.length>limit && btn("more",t("Показать ещё · осталось ")+(filtered.length-limit),()=>setLimit(limit+10))));
 
 }
+function PowerPanel() {
+  const [power,setPower]=useState(null);
+  const [pending,setPending]=useState(false);
+  const [languageMode,setLanguageMode]=useState(initialLanguageMode);
+  const inFlight=useRef(false);
+  const mounted=useRef(false);
+  const ru=(languageMode==="steam"?steamLanguage():languageMode)==="ru";
+  function changeLanguage(next) {
+    try { window.localStorage.setItem("happ-deck.language",next); } catch {}
+    setLanguageMode(next);
+  }
+  async function request(enabled) {
+    if(inFlight.current) return;
+    inFlight.current=true;
+    setPending(true);
+    try {
+      const state=enabled===undefined?await rpc("power",{}):await rpc("set-power",{enabled});
+      if(mounted.current) setPower(state);
+    } catch {
+      if(mounted.current) setPower({error:ru?"Нет связи с Decky":"Could not reach Decky"});
+    } finally {
+      inFlight.current=false;
+      if(mounted.current) setPending(false);
+    }
+  }
+  useEffect(()=>{
+    mounted.current=true;
+    request();
+    return ()=>{mounted.current=false;};
+  },[]);
+  const known=typeof power?.enabled==="boolean";
+  const toggle=known?h(DFL.ToggleField,{
+    label:ru?"Включить Happ":"Enable Happ",checked:power.enabled,disabled:pending,
+    onChange:value=>request(value)
+  }):null;
+  return h(SP_REACT.Fragment,null,
+    h(PanelSection,null,
+      toggle && h(PanelSectionRow,null,toggle),
+      pending && h(PanelSectionRow,null,ru?"Подождите…":"Please wait…"),
+      power?.error && h(PanelSectionRow,null,String(power.error)),
+      power?.error && h(PanelSectionRow,null,h(ButtonItem,{disabled:pending,
+        onClick:()=>request(known?power.enabled:undefined)},ru?"Повторить":"Retry"))),
+    !pending && power?.enabled && !power.error && h(Panel,{languageMode,changeLanguage}));
+}
+
 // Two endpoints and an H-shaped route stay legible at Decky's menu icon size.
 function pluginIcon() {
   return h("svg", {viewBox:"0 0 24 24", width:"1em", height:"1em", fill:"none",
@@ -368,4 +408,4 @@ function pluginIcon() {
     h("circle", {cx:5, cy:5, r:2.5}),
     h("circle", {cx:19, cy:19, r:2.5}));
 }
-export default ()=>({name:"Happ", content:h(Panel), icon:pluginIcon()});
+export default ()=>({name:"Happ", content:h(PowerPanel), icon:pluginIcon()});
